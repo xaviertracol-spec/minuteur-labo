@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minuteur de labo</title>
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Labo">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="preload" href="fonts/michroma.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Michroma;src:url(fonts/michroma.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Barlow Semi Condensed";src:url(fonts/barlow-400.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"Barlow Semi Condensed";src:url(fonts/barlow-600.woff2) format("woff2");font-weight:600;font-display:swap}
+/* VOICE everyday tool for the darkroom: hushed, exact, nothing that glows more than it must
+   IDEA a 1970s-80s process timer: black housing, red LED readout, chunky keys, racing stripes
+   PICTURE the giant seven-segment LED display, drawn segment by segment, unlit segments faintly visible
+   COLOUR pure black + shades of the red channel only (no green or blue light anywhere)
+   TYPE Michroma for panel lettering + Barlow Semi Condensed for text
+   LAYOUT housing centred; display full width; status line; keys; four bath modules in a row, two on a phone */
+:root{color-scheme:dark;--k:#000;--p:#0d0000;--p2:#140000;--e:#2a0000;--u:#1c0000;--m:#5c0000;--t:#a00000;--x:#d40000;--hi:#ff0000}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{background:#000}
+html,body{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+button,label,.disp{touch-action:manipulation;-webkit-user-select:none;user-select:none}
+body{margin:0;padding:max(clamp(12px,3vw,40px),env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));background:#000;color:var(--x);font:17px/1.5 "Barlow Semi Condensed",system-ui,sans-serif;overflow-x:clip;scrollbar-color:var(--m) #000}
+::selection{background:var(--m);color:var(--hi)}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--hi);outline-offset:3px}
+.dev{max-width:1000px;margin:0 auto;padding:clamp(16px,3vw,32px);background:linear-gradient(#0f0000,#040000);border:1px solid var(--e);border-radius:22px;box-shadow:inset 0 1px 0 #2e0000,0 0 0 6px #060000}
+.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+h1{font:400 clamp(20px,3.6vw,32px)/1.1 Michroma,sans-serif;margin:0;color:var(--hi);letter-spacing:-.01em;text-wrap:balance}
+.model{margin:6px 0 0;color:var(--t);font-size:15px}
+.grille{width:132px;height:46px;flex:none;background:radial-gradient(circle,#000 2.2px,transparent 2.7px) 2px 2px/10px 10px,var(--p2);border-radius:8px;border:1px solid var(--e)}
+.stripes{display:grid;gap:3px;margin:16px 0 20px}
+.stripes i{display:block;height:5px;border-radius:3px;background:#7a0000}
+.stripes i:nth-child(2){background:#480000}
+.stripes i:nth-child(3){background:#240000}
+.screen{background:#000;border:2px solid var(--e);border-radius:14px;padding:clamp(14px,3vw,28px);box-shadow:inset 0 0 0 6px #070000,inset 0 12px 30px #180000}
+.disp{display:block;width:100%;padding:4px 0;margin:0;background:none;border:0;cursor:pointer;border-radius:8px}
+#seg{display:block;width:100%;height:auto;max-height:46vh}
+#seg polygon{fill:var(--u)}
+#seg polygon.on{fill:var(--hi)}
+#col circle{fill:var(--hi)}
+.blink{animation:bl 1s steps(1) infinite}
+@keyframes bl{50%{opacity:.12}}
+.status{display:flex;justify-content:space-between;align-items:flex-end;gap:12px 24px;flex-wrap:wrap;margin-top:18px}
+.now{font:400 clamp(20px,3.6vw,32px)/1.15 Michroma,sans-serif;color:var(--hi);margin:0}
+.sub{margin:6px 0 0;color:var(--t)}
+.tot{margin:0;text-align:right;color:var(--t);font-size:15px}
+.tot b{display:block;font:400 24px/1.2 Michroma,sans-serif;color:var(--x);white-space:nowrap}
+.bar{height:8px;background:var(--u);border-radius:4px;margin-top:14px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--hi)}
+.ctl{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px;margin:20px 0}
+.key{min-height:56px;border-radius:12px;border:1px solid var(--e);background:linear-gradient(#1e0000,#0a0000);color:var(--x);font:400 14px/1.2 Michroma,sans-serif;box-shadow:inset 0 1px 0 #3a0000,0 3px 0 #000;cursor:pointer;padding:10px 14px}
+.key:hover{border-color:var(--m)}
+.key:active{transform:translateY(2px);box-shadow:inset 0 1px 0 #3a0000,0 1px 0 #000}
+.key.go{background:linear-gradient(#5c0000,#2a0000);color:var(--hi);font-size:18px;min-height:64px;border-color:var(--m)}
+.baths{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.baths li{background:var(--p2);border:1px solid var(--e);border-radius:12px;padding:10px 12px 12px}
+.baths li.cur{border-color:var(--m);background:#230000}
+.pick{display:flex;align-items:center;gap:10px;width:100%;background:none;border:0;padding:4px 0;cursor:pointer;text-align:left;min-height:44px;border-radius:6px}
+.lamp{width:14px;height:14px;border-radius:50%;background:var(--u);border:1px solid var(--m);flex:none}
+.cur .lamp{background:var(--hi);border-color:var(--hi)}
+.past .lamp{background:var(--m)}
+.num{font:400 13px Michroma,sans-serif;color:var(--t)}
+.nm{font-weight:600;font-size:18px;color:var(--x);line-height:1.2}
+.past .nm{color:var(--t)}
+.dur{display:flex;align-items:baseline;flex-wrap:nowrap;gap:4px;margin-top:6px;color:var(--t);font-size:15px}
+.dur input{width:2.7em;font:400 16px Michroma,sans-serif;background:#000;color:var(--hi);border:1px solid var(--m);border-radius:6px;padding:8px 2px;text-align:center;caret-color:var(--hi)}
+.dur input:disabled{color:var(--m);border-color:var(--e)}
+.opts{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;margin-top:20px;padding-top:14px;border-top:1px solid var(--e)}
+.sw,.rng{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
+.sw input{appearance:none;-webkit-appearance:none;width:44px;height:24px;border-radius:12px;background:var(--u);border:1px solid var(--m);position:relative;margin:0;cursor:pointer;flex:none}
+.sw input::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--m);transition:left .15s}
+.sw input:checked{background:#3a0000}
+.sw input:checked::after{left:23px;background:var(--hi)}
+.rng input{appearance:none;-webkit-appearance:none;width:140px;height:6px;background:var(--e);border-radius:3px;margin:0;cursor:pointer}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:var(--hi);border:3px solid #000}
+.rng input::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:var(--hi);border:3px solid #000}
+.small{min-height:44px;font-size:12px;margin-left:auto;padding:8px 14px}
+.help{color:var(--t);font-size:15px;margin:12px 0 0}
+#dim{position:fixed;inset:0;background:#000;pointer-events:none;opacity:0}
+@media(max-width:720px){.baths{grid-template-columns:repeat(2,minmax(0,1fr))}.ctl{grid-template-columns:1fr 1fr}.ctl .go{grid-column:1/-1}}
+@media(max-width:440px){.key{font-size:12px;padding:10px 6px}.key.go{font-size:17px}.dur input{width:2.5em}.baths li{padding:10px 10px 12px}}
+@media(max-width:600px){.grille{display:none}.small{margin-left:0}.tot{text-align:left}}
+@media(prefers-reduced-motion:reduce){.blink{animation:none}.sw input::after{transition:none}}
+</style>
+</head>
+<body>
+<main class="dev">
+  <header class="top">
+    <div>
+      <h1>Minuteur de labo</h1>
+      <p class="model">Séquence de tirage en 4 bains</p>
+    </div>
+    <div class="grille" aria-hidden="true"></div>
+  </header>
+  <div class="stripes" aria-hidden="true"><i></i><i></i><i></i></div>
+
+  <section class="screen">
+    <button id="disp" class="disp" type="button" aria-label="Démarrer ou mettre en pause">
+      <svg id="seg" viewBox="-16 -4 312 108" role="img" aria-label="Temps restant"></svg>
+    </button>
+    <div class="status">
+      <div>
+        <p class="now" id="now">Révélateur</p>
+        <p class="sub" id="sub">Bain 1 sur 4 · prêt</p>
+      </div>
+      <p class="tot">Séquence restante<b id="tot">9:00</b></p>
+    </div>
+    <div class="bar"><i id="bar"></i></div>
+  </section>
+
+  <div class="ctl">
+    <button id="go" class="key go" type="button">Démarrer</button>
+    <button id="nx" class="key" type="button">Bain suivant</button>
+    <button id="rs" class="key" type="button">Recommencer</button>
+  </div>
+
+  <ol class="baths" id="baths"></ol>
+
+  <div class="opts">
+    <label class="sw"><input type="checkbox" id="snd" checked> Bips sonores</label>
+    <label class="sw"><input type="checkbox" id="auto"> Enchaîner les bains sans pause</label>
+    <label class="rng" for="lum">Luminosité <input type="range" id="lum" min="15" max="100" value="100"></label>
+    <button id="def" class="key small" type="button">Durées par défaut</button>
+  </div>
+  <p class="help">Tout l'afficheur sert de bouton : un appui démarre ou met en pause. Touchez un bain pour le choisir quand le minuteur est arrêté. Les durées sont mémorisées sur cet appareil, et l'écran reste allumé pendant le minutage.</p>
+</main>
+<div id="dim" aria-hidden="true"></div>
+
+<script>
+{
+const DEF=[['Révélateur',90],['Rinçage',30],['Fixateur',120],['Rinçage',300]];
+const N=DEF.length;
+let st={secs:DEF.map(d=>d[1]),snd:true,auto:false,lum:100};
+try{const s=JSON.parse(localStorage.getItem('labo-minuteur')||'null');if(s&&Array.isArray(s.secs)&&s.secs.length===N)st={...st,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem('labo-minuteur',JSON.stringify(st))}catch(e){}};
+const $=id=>document.getElementById(id);
+let idx=0,rem=st.secs[0]*1000,run=false,endAt=0,done=false,wait=false,lastBeep=99,ac=null,lock=null;
+
+/* seven-segment display */
+const SEG={0:'abcdef',1:'bc',2:'abged',3:'abgcd',4:'fgbc',5:'afgcd',6:'afgedc',7:'abc',8:'abcdefg',9:'abcdfg'};
+const t=10,g=2;
+const H=(y,x0,x1)=>`${x0},${y} ${x0+t/2},${y-t/2} ${x1-t/2},${y-t/2} ${x1},${y} ${x1-t/2},${y+t/2} ${x0+t/2},${y+t/2}`;
+const V=(x,y0,y1)=>`${x},${y0} ${x+t/2},${y0+t/2} ${x+t/2},${y1-t/2} ${x},${y1} ${x-t/2},${y1-t/2} ${x-t/2},${y0+t/2}`;
+const P={a:H(5,5+g,51-g),g:H(50,5+g,51-g),d:H(95,5+g,51-g),f:V(5,5+g,50-g),b:V(51,5+g,50-g),e:V(5,50+g,95-g),c:V(51,50+g,95-g)};
+const XS=[0,70,160,230];
+$('seg').innerHTML=`<g transform="skewX(-6)">${XS.map((x,i)=>`<g transform="translate(${x} 0)">${Object.keys(P).map(k=>`<polygon id="d${i}${k}" points="${P[k]}"/>`).join('')}</g>`).join('')}<g id="col"><circle cx="143" cy="32" r="6"/><circle cx="143" cy="68" r="6"/></g></g>`;
+const show=ms=>{
+  const s=Math.ceil(Math.max(0,ms)/1000),m=Math.min(99,Math.floor(s/60)),ss=s%60;
+  const ds=[m<10?null:Math.floor(m/10),m%10,Math.floor(ss/10),ss%10];
+  ds.forEach((d,i)=>{const on=d===null?'':SEG[d];for(const k of 'abcdefg')$('d'+i+k).classList.toggle('on',on.includes(k))});
+};
+const fmt=s=>`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+
+/* sound */
+/* iOS: let the beeps play even when the silent switch is on */
+try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+const audio=()=>{try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch(e){}};
+const beep=(f,d,delay=0)=>{
+  if(!st.snd||!ac)return;
+  try{const o=ac.createOscillator(),gn=ac.createGain(),t0=ac.currentTime+delay;o.type='square';o.frequency.value=f;gn.gain.setValueAtTime(.0001,t0);gn.gain.exponentialRampToValueAtTime(.12,t0+.01);gn.gain.exponentialRampToValueAtTime(.0001,t0+d);o.connect(gn).connect(ac.destination);o.start(t0);o.stop(t0+d+.03)}catch(e){}
+};
+/* keep the screen awake while timing */
+const keepAwake=async()=>{try{if(!lock&&navigator.wakeLock)lock=await navigator.wakeLock.request('screen')}catch(e){}};
+const sleepOk=()=>{try{lock&&lock.release()}catch(e){}lock=null};
+
+/* bath modules */
+$('baths').innerHTML=DEF.map((d,i)=>`<li id="b${i}"><button class="pick" data-i="${i}" type="button" aria-label="Choisir le bain ${i+1}, ${d[0]}"><span class="lamp"></span><span class="num">${i+1}</span><span class="nm">${d[0]}</span></button><div class="dur"><input id="m${i}" data-i="${i}" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Bain ${i+1}, ${d[0]} : minutes"><span>min</span><input id="s${i}" data-i="${i}" inputmode="numeric" maxlength="2" autocomplete="off" aria-label="Bain ${i+1}, ${d[0]} : secondes"><span>s</span></div></li>`).join('');
+const fill=()=>st.secs.forEach((s,i)=>{$('m'+i).value=Math.floor(s/60);$('s'+i).value=String(s%60).padStart(2,'0')});
+
+const render=()=>{
+  show(rem);
+  $('col').classList.toggle('blink',run);
+  const full=st.secs[idx]*1000;
+  const name=DEF[idx][0];
+  $('now').textContent=done?'Tirage terminé':wait?`Transférez : ${name}`:name;
+  const state=done?'tous les bains sont faits':run?'en cours':wait?'appuyez sur Démarrer quand le tirage est dans le bain':rem<full?'en pause':'prêt';
+  $('sub').textContent=done?`4 bains sur 4 · ${state}`:`Bain ${idx+1} sur ${N} · ${state}`;
+  const after=done?0:st.secs.slice(idx+1).reduce((a,b)=>a+b,0);
+  $('tot').textContent=fmt(Math.ceil(Math.max(0,rem)/1000)+after);
+  $('bar').style.width=(done?100:Math.min(100,Math.max(0,(1-rem/full)*100)))+'%';
+  $('go').textContent=run?'Pause':done?'Nouveau tirage':(!wait&&rem<full)?'Reprendre':'Démarrer';
+  for(let i=0;i<N;i++){
+    const li=$('b'+i);
+    li.classList.toggle('cur',!done&&i===idx);
+    li.classList.toggle('past',done||i<idx);
+    li.querySelector('.lamp').classList.toggle('blink',wait&&i===idx);
+    $('m'+i).disabled=$('s'+i).disabled=run&&i===idx;
+  }
+};
+
+const start=()=>{
+  audio();
+  if(done)reset();
+  wait=false;
+  if(rem<=0)rem=st.secs[idx]*1000;
+  run=true;endAt=Date.now()+rem;lastBeep=Math.ceil(rem/1000);
+  keepAwake();
+};
+const pause=()=>{rem=Math.max(0,endAt-Date.now());run=false;sleepOk()};
+const toggle=()=>{run?pause():start();render()};
+const finish=()=>{
+  if(idx<N-1){
+    beep(660,.6);
+    idx++;rem=st.secs[idx]*1000;
+    if(st.auto){endAt=Date.now()+rem;lastBeep=Math.ceil(rem/1000)}
+    else{run=false;wait=true;sleepOk()}
+  }else{
+    run=false;done=true;rem=0;sleepOk();
+    [0,.35,.7].forEach(d=>beep(990,.22,d));
+  }
+};
+const next=()=>{
+  if(done)return;
+  const was=run;run=false;wait=false;
+  if(idx<N-1){idx++;rem=st.secs[idx]*1000;if(was){run=true;endAt=Date.now()+rem;lastBeep=Math.ceil(rem/1000)}}
+  else{done=true;rem=0;sleepOk()}
+  render();
+};
+const reset=()=>{run=false;idx=0;rem=st.secs[0]*1000;done=false;wait=false;sleepOk();render()};
+const pick=i=>{if(run)return;idx=i;rem=st.secs[i]*1000;done=false;wait=false;render()};
+
+setInterval(()=>{
+  if(!run)return;
+  rem=endAt-Date.now();
+  const s=Math.ceil(rem/1000);
+  if(s>=1&&s<=3&&s<lastBeep){lastBeep=s;beep(880,.09)}
+  if(rem<=0)finish();
+  render();
+},100);
+
+/* events */
+$('disp').addEventListener('click',toggle);
+$('go').addEventListener('click',toggle);
+$('nx').addEventListener('click',next);
+$('rs').addEventListener('click',reset);
+$('baths').addEventListener('click',e=>{const b=e.target.closest('.pick');if(b)pick(+b.dataset.i)});
+$('baths').addEventListener('change',e=>{
+  const i=+e.target.dataset.i;if(Number.isNaN(i))return;
+  const m=Math.min(99,Math.max(0,parseInt($('m'+i).value,10)||0));
+  const s=Math.min(59,Math.max(0,parseInt($('s'+i).value,10)||0));
+  st.secs[i]=Math.max(1,m*60+s);save();fill();
+  if(i===idx&&!run&&!done)rem=st.secs[i]*1000;
+  render();
+});
+$('baths').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT')e.target.blur()});
+$('baths').addEventListener('focusin',e=>{if(e.target.tagName==='INPUT')e.target.select()});
+const lum=v=>{$('dim').style.opacity=((100-v)/100*.9).toFixed(2)};
+$('snd').addEventListener('change',e=>{st.snd=e.target.checked;save();if(st.snd){audio();beep(880,.08)}});
+$('auto').addEventListener('change',e=>{st.auto=e.target.checked;save()});
+$('lum').addEventListener('input',e=>{st.lum=+e.target.value;lum(st.lum);save()});
+$('def').addEventListener('click',()=>{st.secs=DEF.map(d=>d[1]);save();fill();if(!run&&!done)rem=st.secs[idx]*1000;render()});
+document.addEventListener('keydown',e=>{
+  if(e.target.tagName==='INPUT'&&e.target.type!=='range')return;
+  if(e.key===' '){e.preventDefault();if(!e.repeat)toggle()}
+  else if(e.key==='n'||e.key==='N')next();
+  else if(e.key==='r'||e.key==='R')reset();
+});
+document.addEventListener('keyup',e=>{if(e.key===' '&&e.target.tagName==='BUTTON')e.preventDefault()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&run){lock=null;keepAwake()}});
+
+$('snd').checked=st.snd;$('auto').checked=st.auto;$('lum').value=st.lum;lum(st.lum);
+fill();rem=st.secs[0]*1000;render();
+/* offline: cache every file of the app */
+if('serviceWorker' in navigator&&location.protocol==='https:'){window.addEventListener('load',()=>{navigator.serviceWorker.register('sw.js').catch(()=>{})})}
+}
+</script>
+</body>
+</html>
